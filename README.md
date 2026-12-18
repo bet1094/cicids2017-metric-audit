@@ -1,8 +1,10 @@
-# Detección de Intrusiones OT/SCADA con Arquitectura Lambda y Random Forest
+# Auditoría de una métrica inflada: Random Forest sobre CICIDS2017
 
 > Proyecto académico · Máster en Data Analytics · **VIU – Universidad Internacional de Valencia** · Asignatura: *Gestión de Información Masiva* · Marzo 2026
 
-Sistema de detección de intrusiones en infraestructuras críticas industriales basado en el dataset **CICIDS2017**, con una arquitectura Lambda (Apache Kafka + Spark Streaming + HDFS) y un clasificador Random Forest alineado con la Directiva europea **NIS2**.
+Un Random Forest para detectar intrusiones en tráfico de red (**CICIDS2017**) daba **100 % de accuracy**. Este repositorio documenta por qué esa cifra no es fiable y cuánto queda tras corregir la evaluación.
+
+> **Qué es y qué no es.** CICIDS2017 es tráfico de red IT de laboratorio, no datos OT/SCADA. La arquitectura Lambda (Kafka, Spark, HDFS) es una **propuesta en papel**: no hay nada implementado. Las menciones a NIS2 son el contexto del trabajo del máster, no un sistema de cumplimiento.
 
 ---
 
@@ -21,13 +23,13 @@ Sistema de detección de intrusiones en infraestructuras críticas industriales 
 
 ## Contexto y motivación
 
-Las redes **OT/SCADA** (Operational Technology) de infraestructuras críticas — plantas energéticas, fábricas, servicios esenciales — son atacadas de forma continua. La **Directiva NIS2** (UE 2022/2555, en vigor desde octubre de 2024) obliga a las empresas afectadas a:
+El trabajo del máster partía de este contexto: las redes de infraestructuras críticas — plantas energéticas, fábricas, servicios esenciales — son atacadas de forma continua. La **Directiva NIS2** (UE 2022/2555, en vigor desde octubre de 2024) obliga a las empresas afectadas a:
 
 - Detectar y clasificar incidentes en tiempo real.
 - Notificar a las autoridades competentes en < 24 h.
 - Mantener trazabilidad completa de cada incidente.
 
-Este proyecto propone un pipeline capaz de detectar tráfico malicioso con latencia en el rango de los centenares de milisegundos, clasificar su severidad y generar el registro exigido por NIS2.
+El trabajo **propone** (no implementa) un pipeline para detectar tráfico malicioso, clasificar su severidad y generar ese registro. Lo que sí está hecho y medido es el modelo y su auditoría.
 
 ---
 
@@ -52,9 +54,9 @@ Fuente pública: <https://www.kaggle.com/datasets/bertvankeulen/cicids-2017>.
 
 ---
 
-## Arquitectura propuesta
+## Arquitectura propuesta (no implementada)
 
-Arquitectura **Lambda** con capas de ingesta, almacenamiento, procesamiento batch/speed y consumo.
+Arquitectura **Lambda** con capas de ingesta, almacenamiento, procesamiento batch/speed y consumo. Es un diseño en papel: el repositorio no contiene código de Kafka, Spark ni HDFS.
 
 ```
 ┌──────────┐   ┌──────────┐   ┌────────────────────┐   ┌──────────────┐
@@ -64,7 +66,7 @@ Arquitectura **Lambda** con capas de ingesta, almacenamiento, procesamiento batc
 └──────────┘   └──────────┘   └────────────────────┘   └──────────────┘
 ```
 
-**Marco normativo cubierto (parcial o totalmente):** NIS2, ISO/IEC 27001, IEC 62443 (OT), GDPR.
+**Marco normativo de referencia del diseño:** NIS2, ISO/IEC 27001, IEC 62443, GDPR. El proyecto no verifica el cumplimiento de ninguna.
 
 ---
 
@@ -106,7 +108,7 @@ macro-F1 = **0,9986 ± 0,0007** (folds: 0,9974 · 0,9994 · 0,9987 · 0,9993 · 
 
 **Impacto de la deduplicación:** el dataset pasa de **547.557 a 411.103 flujos (24,9 % de duplicados eliminados)**, lo que prueba que uno de cada cuatro flujos era redundante.
 
-**Lectura final:** el modelo no estaba "equivocado", estaba **optimistamente evaluado**. Tras el protocolo correctivo, el rendimiento sigue siendo sobresaliente y, lo más importante, ahora la métrica es reproducible y defendible ante una auditoría externa (requisito implícito en NIS2 e IEC 62443).
+**Lectura final:** el modelo no estaba "equivocado", estaba **optimistamente evaluado**. La deduplicación exacta elimina una parte del problema, pero la validación sigue siendo aleatoria: los flujos casi idénticos (no exactos) de una misma sesión de ataque pueden seguir cayendo en train y en test. El 0,9986 es, por tanto, una **cota superior**. La prueba que falta es un split temporal o por sesión.
 
 Detalle completo: `notebooks/02_model_audit.ipynb` · análisis técnico: `docs/audit_report.md`.
 
@@ -119,7 +121,8 @@ Detalle completo: `notebooks/02_model_audit.ipynb` · análisis técnico: `docs/
 | Dataset estático de 2017 | Ataques han evolucionado | Evaluar sobre CSE-CIC-IDS2018 y UNSW-NB15 |
 | 100 % accuracy inflado por duplicados | Métrica no refleja generalización | Dedup + group-based split por `Timestamp` |
 | Desbalance Botnet (0,1 %) | Accuracy engaña, F1 por clase es clave | SMOTE, `class_weight="balanced"`, focal loss |
-| Sin medición real de latencia | "200 ms" es estimado, no empírico | Benchmark con Spark Streaming local |
+| Sin medición real de latencia | Los tiempos del notebook 01 son supuestos, no medidos | Medir solo si se implementa el pipeline |
+| Validación aún aleatoria | El 0,9986 puede seguir inflado por cuasi-duplicados | Split temporal o GroupKFold por sesión |
 | Sin detección de anomalías | Zero-days no vistos escapan al supervisado | Isolation Forest / Autoencoder |
 
 ---
@@ -141,7 +144,7 @@ pip install -r requirements.txt
 kaggle datasets download -d bertvankeulen/cicids-2017 -p data/
 
 # 4) Ejecutar el notebook principal
-jupyter lab notebooks/01_cicids2017_lambda_nis2.ipynb
+jupyter lab notebooks/02_model_audit.ipynb
 ```
 
 > El notebook original está preparado para ejecutarse en Google Colab. Para uso local, ajustar la ruta del CSV en la celda de carga.
@@ -159,8 +162,7 @@ jupyter lab notebooks/01_cicids2017_lambda_nis2.ipynb
 
 ## Autora
 
-**Betzabeth Querales** — Estudiante del Máster en Data Analytics, VIU.
-Línea de interés: Data Analytics aplicado a Ciberseguridad Industrial.
+**Betzabeth Querales** · Data Quality / Validación de datos · Máster en Data Analytics (VIU) · [LinkedIn](https://www.linkedin.com/in/betzabeth-querales)
 
 ## Licencia
 
