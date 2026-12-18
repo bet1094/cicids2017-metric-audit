@@ -43,7 +43,8 @@ Protocolo propuesto. Lo implementado en `notebooks/02_model_audit.ipynb` son los
 
 ## 4. Próximos pasos
 
-- [ ] Ejecutar el notebook de auditoría (`02_model_audit.ipynb`) y documentar el macro-F1 real.
-- [ ] Reportar F1 por clase en el README (no solo accuracy agregado).
-- [ ] Comparar con XGBoost y regresión logística como baseline.
+- [x] Ejecutar `02_model_audit.ipynb` con deduplicación exacta, baselines y validación cruzada k=5 (resultados en el README).
+- [x] Comparar con regresión logística y un baseline trivial.
+- [ ] Split temporal o GroupKFold por sesión de captura.
+- [ ] Reportar F1 por clase en el README (no solo el agregado).
 - [ ] Evaluar sobre un dataset distinto (CSE-CIC-IDS2018) para medir transferencia.
