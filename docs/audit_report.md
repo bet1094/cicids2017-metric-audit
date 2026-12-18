@@ -32,24 +32,16 @@ Las distribuciones de `Flow Duration` y `Fwd/Bwd Packet Length Mean` difieren va
 
 ## 3. Protocolo de evaluación correctivo
 
-Se propone el siguiente protocolo complementario, implementado en `notebooks/02_model_audit.ipynb`:
+Protocolo propuesto. Lo implementado en `notebooks/02_model_audit.ipynb` son los puntos 1 (solo deduplicación exacta), 3, 4 y 5; el punto 2 está pendiente:
 
-1. **Deduplicación exacta y aproximada** antes del split (`drop_duplicates` sobre las features seleccionadas).
-2. **Split temporal** cuando el `Timestamp` esté disponible, o **GroupKFold** por sesión de captura.
+1. **Deduplicación exacta** antes del split (la aproximada está pendiente) (`drop_duplicates` sobre las features seleccionadas).
+2. **Pendiente: split temporal** cuando el `Timestamp` esté disponible, o **GroupKFold** por sesión de captura.
 3. **Validación cruzada estratificada k=5** como métrica principal.
 4. **Baseline de referencia**: `DummyClassifier(strategy="most_frequent")` y `LogisticRegression`.
 5. **Métricas por clase**: precision, recall, F1 y matriz de confusión.
 6. **Reporte honesto**: si el macro-F1 cae tras la corrección, se publica la caída.
 
-## 4. Cómo hablar de esto en una entrevista
-
-Si un reclutador pregunta "¿por qué 100 %?", la respuesta correcta es:
-
-> *"Porque CICIDS2017 tiene flujos cuasi-duplicados por sesión de ataque, y un split aleatorio los reparte entre train y test inflando la métrica. Lo documenté en el informe de auditoría y añadí un notebook con deduplicación, group-based split y baselines. Los resultados honestos están ahí, no en el número llamativo."*
-
-Esa respuesta convierte una potencial bandera roja en una señal de rigor.
-
-## 5. Próximos pasos
+## 4. Próximos pasos
 
 - [ ] Ejecutar el notebook de auditoría (`02_model_audit.ipynb`) y documentar el macro-F1 real.
 - [ ] Reportar F1 por clase en el README (no solo accuracy agregado).
