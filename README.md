@@ -1,39 +1,60 @@
-# Auditoría de una métrica inflada: Random Forest sobre CICIDS2017
+# Auditing an inflated metric: Random Forest on CICIDS2017
 
-> Proyecto académico · Máster en Data Analytics · **VIU – Universidad Internacional de Valencia** · Asignatura: *Gestión de Información Masiva* · Marzo 2026
+*Where data and metrics mislead: here, a model that scored 100 % accuracy.*
 
-Un Random Forest para detectar intrusiones en tráfico de red (**CICIDS2017**) daba **100 % de accuracy**. Este repositorio documenta por qué esa cifra no es fiable y cuánto queda tras corregir la evaluación.
+**Question.** An intrusion-detection model trained on CICIDS2017 network traffic scored
+100 % accuracy. Can that number be trusted?
 
-> **Qué es y qué no es.** CICIDS2017 es tráfico de red IT de laboratorio, no datos OT/SCADA. La arquitectura Lambda (Kafka, Spark, HDFS) es una **propuesta en papel**: no hay nada implementado. Las menciones a NIS2 son el contexto del trabajo del máster, no un sistema de cumplimiento.
+**Result.** No. 24.9 % of the flows were exact duplicates (547,557 → 411,103), and a random
+train/test split puts copies on both sides. After removing them and adding baselines, macro-F1
+is 0.9986 ± 0.0007 (5-fold CV). That is still an upper bound: near-duplicates remain and the
+split is still random.
 
----
+**What is not here.** No OT/SCADA data. The Lambda architecture (Kafka, Spark) is only a proposal.
 
-## Tabla de contenido
+**How.** Python, scikit-learn. To reproduce: `python src/model_audit.py --data data/friday.csv.zip`.
 
-1. [Contexto y motivación](#contexto-y-motivación)
-2. [Datos](#datos)
-3. [Arquitectura propuesta](#arquitectura-propuesta)
-4. [Hallazgos del EDA](#hallazgos-del-eda)
-5. [Modelo y resultados](#modelo-y-resultados)
-6. [Limitaciones y trabajo futuro](#limitaciones-y-trabajo-futuro)
-7. [Cómo reproducirlo](#cómo-reproducirlo)
-8. [Referencias](#referencias)
+*Master's course project (VIU, March 2026), audited in December 2026. Full version in Spanish below.*
 
 ---
 
-## Contexto y motivación
+# Versión en español
 
-El trabajo del máster partía de este contexto: las redes de infraestructuras críticas — plantas energéticas, fábricas, servicios esenciales — son atacadas de forma continua. La **Directiva NIS2** (UE 2022/2555, en vigor desde octubre de 2024) obliga a las empresas afectadas a:
+*Dónde engañan los datos y las métricas: aquí, un modelo con 100 % de accuracy.*
 
-- Detectar y clasificar incidentes en tiempo real.
-- Notificar a las autoridades competentes en < 24 h.
-- Mantener trazabilidad completa de cada incidente.
+Proyecto de la asignatura *Gestión de Información Masiva* del Máster en Data Analytics (VIU), marzo 2026.
+Auditado y corregido en diciembre de 2026.
 
-El trabajo **propone** (no implementa) un pipeline para detectar tráfico malicioso, clasificar su severidad y generar ese registro. Lo que sí está hecho y medido es el modelo y su auditoría.
+> **Qué es y qué no es.** CICIDS2017 es tráfico de red IT de laboratorio, no datos OT/SCADA.
+> La arquitectura Lambda (Kafka, Spark, HDFS) es una **propuesta en papel**: no hay nada implementado.
+> Las menciones a NIS2 son el contexto del trabajo del máster, no un sistema de cumplimiento.
 
----
+## Pregunta de negocio
 
-## Datos
+Un Random Forest para detectar intrusiones en tráfico de red daba **100 % de accuracy**.
+Antes de confiar en un modelo así hay que preguntar: ¿esa cifra mide lo que el modelo hará
+con tráfico nuevo, o un defecto de la evaluación?
+
+## Resultado
+
+- **El 100 % no es fiable.** El 24,9 % de los flujos eran duplicados exactos (de 547.557 a 411.103).
+  Con un split aleatorio, copias del mismo flujo caen en entrenamiento y en prueba.
+- **Tras deduplicar y comparar con baselines** (partición estratificada 80/20 sobre los datos deduplicados):
+
+| Modelo | Accuracy | Macro-F1 |
+|---|---:|---:|
+| DummyClassifier (baseline) | 0,6039 | 0,1506 |
+| LogisticRegression | 0,9649 | 0,6816 |
+| RandomForest (default) | 0,9993 | 0,9969 |
+| **RandomForest (balanced)** | **0,9993** | **0,9975** |
+
+  Random Forest por defecto en validación cruzada estratificada k=5: macro-F1 **0,9986 ± 0,0007**
+  (pliegues: 0,9974 · 0,9994 · 0,9987 · 0,9993 · 0,9981).
+- **El 0,9986 sigue siendo una cota superior.** La deduplicación exacta no elimina los flujos
+  *casi* idénticos de una misma sesión de ataque, y la validación sigue siendo aleatoria.
+  La prueba que falta es un split temporal o por sesión.
+
+## Cómo lo hice
 
 - **Dataset:** CICIDS2017 (Canadian Institute for Cybersecurity, Universidad de New Brunswick).
 - **Archivo usado:** `friday.csv.zip` (54,4 MB).
@@ -52,7 +73,34 @@ El trabajo **propone** (no implementa) un pipeline para detectar tráfico malici
 
 Fuente pública: <https://www.kaggle.com/datasets/bertvankeulen/cicids-2017>.
 
----
+**Modelo.** Random Forest (scikit-learn, 100 árboles, `random_state=42`).
+- **Features (10):** `Flow Duration`, `Total Fwd/Bwd Packets`, `Flow Bytes/s`, `Flow Packets/s`, `Packet Length Mean`, `Protocol`, `Dst Port`, `Fwd/Bwd Packet Length Mean`.
+
+**Auditoría** (`notebooks/02_model_audit.ipynb` y `src/model_audit.py`):
+deduplicación exacta, baselines (DummyClassifier y regresión logística) evaluados en una partición
+estratificada 80/20, y validación cruzada estratificada k=5 del Random Forest, todo sobre los datos deduplicados.
+
+## Calidad del dato: qué se comprobó
+
+**Por qué el 100 % engaña.** CICIDS2017 presenta un sesgo documentado (Engelen, Vanhoef & Rimmer, 2021): un único ataque genera miles de flujos casi idénticos en ventanas de milisegundos. Un split aleatorio reparte flujos cuasi-duplicados entre train y test, inflando la métrica artificialmente.
+
+- **Duplicados exactos:** 136.454 flujos (24,9 %), eliminados antes de evaluar.
+- **Baselines:** un clasificador que siempre predice la clase mayoritaria ya tiene 0,60 de accuracy,
+  pero 0,15 de macro-F1. Por eso el resultado se da en macro-F1 y no en accuracy.
+- **Afirmaciones del notebook original revisadas:** el notebook 01 empieza con una nota que enumera
+  lo que su texto afirma y el código no hace (datos OT, Kafka/Spark, latencias, NIS2).
+  Detalle en [`docs/audit_report.md`](docs/audit_report.md).
+
+## Limitaciones
+
+| Limitación | Por qué importa | Trabajo futuro |
+|---|---|---|
+| Dataset estático de 2017 | Ataques han evolucionado | Evaluar sobre CSE-CIC-IDS2018 y UNSW-NB15 |
+| 100 % accuracy inflado por duplicados | Métrica no refleja generalización | Dedup + group-based split por `Timestamp` |
+| Desbalance Botnet (0,1 %) | Accuracy engaña, F1 por clase es clave | SMOTE, `class_weight="balanced"`, focal loss |
+| Sin medición real de latencia | Los tiempos del notebook 01 son supuestos, no medidos | Medir solo si se implementa el pipeline |
+| Validación aún aleatoria | El 0,9986 puede seguir inflado por cuasi-duplicados | Split temporal o GroupKFold por sesión |
+| Sin detección de anomalías | Zero-days no vistos escapan al supervisado | Isolation Forest / Autoencoder |
 
 ## Arquitectura propuesta (no implementada)
 
@@ -67,65 +115,6 @@ Arquitectura **Lambda** con capas de ingesta, almacenamiento, procesamiento batc
 ```
 
 **Marco normativo de referencia del diseño:** NIS2, ISO/IEC 27001, IEC 62443, GDPR. El proyecto no verifica el cumplimiento de ninguna.
-
----
-
-## Hallazgos del EDA
-
-1. **47,3 % del tráfico es malicioso** — la red simulada opera bajo ataque sostenido.
-2. **Los ataques usan TCP; el tráfico legítimo predomina en UDP** — primer filtro barato.
-3. **95 % de los ataques apuntan al puerto 80 (HTTP)** — alerta crítica si > 1 000 conexiones/minuto.
-4. **La duración del flujo discrimina la clase**: BENIGN ≈ 15,3 s, DDoS ≈ 6,8 s, Portscan ≈ 0 s, Botnet ≈ 0,1 s (T-test de Welch, *p* ≈ 0, 95 % de confianza).
-
----
-
-## Modelo y resultados
-
-- **Algoritmo:** Random Forest (scikit-learn, 100 árboles, `random_state=42`).
-- **Features (10):** `Flow Duration`, `Total Fwd/Bwd Packets`, `Flow Bytes/s`, `Flow Packets/s`, `Packet Length Mean`, `Protocol`, `Dst Port`, `Fwd/Bwd Packet Length Mean`.
-
-### Resultado del notebook principal
-
-El notebook `01_cicids2017_lambda_nis2.ipynb` aplica un `train_test_split` aleatorio 80/20 y reporta **accuracy 1,00 / macro-F1 1,00**. Esa cifra **no es representativa** y se acompaña de un análisis crítico documentado en `notebooks/02_model_audit.ipynb` y en `docs/audit_report.md`.
-
-### Por qué el 100 % es engañoso
-
-CICIDS2017 presenta un sesgo documentado (Engelen, Vanhoef & Rimmer, 2021): un único ataque genera miles de flujos casi idénticos en ventanas de milisegundos. Un split aleatorio reparte flujos cuasi-duplicados entre train y test, inflando la métrica artificialmente.
-
-### Resultados reales tras auditoría
-
-Tras aplicar **deduplicación exacta**, **baselines comparativos** y **validación cruzada estratificada k=5** sobre el dataset deduplicado:
-
-| Modelo | Accuracy | Macro-F1 |
-|---|---:|---:|
-| DummyClassifier (baseline) | 0,6039 | 0,1506 |
-| LogisticRegression | 0,9649 | 0,6816 |
-| RandomForest (default) | 0,9993 | 0,9969 |
-| **RandomForest (balanced)** | **0,9993** | **0,9975** |
-
-**Validación cruzada k=5 (RandomForest balanced):**
-macro-F1 = **0,9986 ± 0,0007** (folds: 0,9974 · 0,9994 · 0,9987 · 0,9993 · 0,9981)
-
-**Impacto de la deduplicación:** el dataset pasa de **547.557 a 411.103 flujos (24,9 % de duplicados eliminados)**, lo que prueba que uno de cada cuatro flujos era redundante.
-
-**Lectura final:** el modelo no estaba "equivocado", estaba **optimistamente evaluado**. La deduplicación exacta elimina una parte del problema, pero la validación sigue siendo aleatoria: los flujos casi idénticos (no exactos) de una misma sesión de ataque pueden seguir cayendo en train y en test. El 0,9986 es, por tanto, una **cota superior**. La prueba que falta es un split temporal o por sesión.
-
-Detalle completo: `notebooks/02_model_audit.ipynb` · análisis técnico: `docs/audit_report.md`.
-
----
-
-## Limitaciones y trabajo futuro
-
-| Limitación | Por qué importa | Trabajo futuro |
-|---|---|---|
-| Dataset estático de 2017 | Ataques han evolucionado | Evaluar sobre CSE-CIC-IDS2018 y UNSW-NB15 |
-| 100 % accuracy inflado por duplicados | Métrica no refleja generalización | Dedup + group-based split por `Timestamp` |
-| Desbalance Botnet (0,1 %) | Accuracy engaña, F1 por clase es clave | SMOTE, `class_weight="balanced"`, focal loss |
-| Sin medición real de latencia | Los tiempos del notebook 01 son supuestos, no medidos | Medir solo si se implementa el pipeline |
-| Validación aún aleatoria | El 0,9986 puede seguir inflado por cuasi-duplicados | Split temporal o GroupKFold por sesión |
-| Sin detección de anomalías | Zero-days no vistos escapan al supervisado | Isolation Forest / Autoencoder |
-
----
 
 ## Cómo reproducirlo
 
@@ -154,7 +143,7 @@ jupyter lab notebooks/02_model_audit.ipynb
 > Los notebooks funcionan en local y en Google Colab (en Colab, subir el archivo a `/content/`).
 > `notebooks/01_cicids2017_lambda_nis2.ipynb` es el notebook original del máster y solo corre en Colab.
 
-### Archivos
+## Archivos
 
 ```
 notebooks/01_cicids2017_lambda_nis2.ipynb  notebook original del máster (con nota de revisión al inicio)
@@ -164,8 +153,6 @@ docs/audit_report.md                       por qué el 100 % no es fiable y qué
 requirements.txt                           dependencias de Python
 ```
 
----
-
 ## Referencias
 
 - Sharafaldin, I., Lashkari, A. H., & Ghorbani, A. A. (2018). *Toward Generating a New Intrusion Detection Dataset and Intrusion Traffic Characterization*. ICISSP.
@@ -173,11 +160,9 @@ requirements.txt                           dependencias de Python
 - Directiva (UE) 2022/2555 (NIS2) — Parlamento Europeo y Consejo.
 - IEC 62443 — *Industrial communication networks – IT security*.
 
----
-
 ## Autora
 
-**Betzabeth Querales** · Data Quality / Validación de datos · Máster en Data Analytics (VIU) · [LinkedIn](https://www.linkedin.com/in/betzabeth-querales)
+Betzabeth Querales · Data Quality / Validación de datos · Máster en Data Analytics (VIU) · [LinkedIn](https://www.linkedin.com/in/betzabeth-querales)
 
 ## Licencia
 
