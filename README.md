@@ -131,8 +131,8 @@ Detalle completo: `notebooks/02_model_audit.ipynb` · análisis técnico: `docs/
 
 ```bash
 # 1) Clonar
-git clone https://github.com/bet1094/intrusion-detection-OT-NIS2.git
-cd intrusion-detection-OT-NIS2
+git clone https://github.com/bet1094/cicids2017-metric-audit.git
+cd cicids2017-metric-audit
 
 # 2) Entorno
 python -m venv .venv
