@@ -96,8 +96,7 @@ estratificada 80/20, y validación cruzada estratificada k=5 del Random Forest, 
 | Botnet - Attempted | 4.067 | 776 | 81 % |
 | Botnet | 736 | 736 | 0 % |
 
-  Más de la mitad de los escaneos de puertos y 4 de cada 5 intentos de botnet eran copias:
-  justo las clases donde un split aleatorio infla más la métrica.
+  Más de la mitad de los escaneos de puertos y 4 de cada 5 intentos de botnet eran copias.
 - **Baselines:** un clasificador que siempre predice la clase mayoritaria ya tiene 0,60 de accuracy,
   pero 0,15 de macro-F1. Por eso el resultado se da en macro-F1 y no en accuracy.
 - **Afirmaciones del notebook original revisadas:** el notebook 01 empieza con una nota que enumera
