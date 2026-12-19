@@ -142,12 +142,27 @@ pip install -r requirements.txt
 
 # 3) Descargar el dataset de Kaggle (requiere credenciales)
 kaggle datasets download -d bertvankeulen/cicids-2017 -p data/
+# Del archivo descargado se usa friday.csv: guardarlo como data/friday.csv.zip
 
-# 4) Ejecutar el notebook principal
+# 4a) Auditoría como script (deduplicación, baselines, validación cruzada k=5)
+python src/model_audit.py --data data/friday.csv.zip
+
+# 4b) O la misma auditoría como notebook
 jupyter lab notebooks/02_model_audit.ipynb
 ```
 
-> El notebook original está preparado para ejecutarse en Google Colab. Para uso local, ajustar la ruta del CSV en la celda de carga.
+> Los notebooks funcionan en local y en Google Colab (en Colab, subir el archivo a `/content/`).
+> `notebooks/01_cicids2017_lambda_nis2.ipynb` es el notebook original del máster y solo corre en Colab.
+
+### Archivos
+
+```
+notebooks/01_cicids2017_lambda_nis2.ipynb  notebook original del máster (con nota de revisión al inicio)
+notebooks/02_model_audit.ipynb             auditoría: deduplicación, baselines, validación cruzada
+src/model_audit.py                         la misma auditoría como script
+docs/audit_report.md                       por qué el 100 % no es fiable y qué falta comprobar
+requirements.txt                           dependencias de Python
+```
 
 ---
 
