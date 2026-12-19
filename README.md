@@ -2,6 +2,8 @@
 
 *Where data and metrics mislead: here, a model that scored 100 % accuracy.*
 
+![Flows per class before and after removing duplicates, and accuracy vs macro-F1 per model](figures/audit_summary.png)
+
 **Question.** An intrusion-detection model trained on CICIDS2017 network traffic scored
 100 % accuracy. Can that number be trusted?
 
@@ -84,7 +86,18 @@ estratificada 80/20, y validación cruzada estratificada k=5 del Random Forest, 
 
 **Por qué el 100 % engaña.** CICIDS2017 presenta un sesgo documentado (Engelen, Vanhoef & Rimmer, 2021): un único ataque genera miles de flujos casi idénticos en ventanas de milisegundos. Un split aleatorio reparte flujos cuasi-duplicados entre train y test, inflando la métrica artificialmente.
 
-- **Duplicados exactos:** 136.454 flujos (24,9 %), eliminados antes de evaluar.
+- **Duplicados exactos:** 136.454 flujos (24,9 %), eliminados antes de evaluar. No se reparten por igual:
+
+| Clase | Antes | Después | Duplicados |
+|---|---:|---:|---:|
+| BENIGN | 288.544 | 248.251 | 14 % |
+| Portscan | 159.066 | 66.570 | 58 % |
+| DDoS | 95.144 | 94.770 | 0,4 % |
+| Botnet - Attempted | 4.067 | 776 | 81 % |
+| Botnet | 736 | 736 | 0 % |
+
+  Más de la mitad de los escaneos de puertos y 4 de cada 5 intentos de botnet eran copias:
+  justo las clases donde un split aleatorio infla más la métrica.
 - **Baselines:** un clasificador que siempre predice la clase mayoritaria ya tiene 0,60 de accuracy,
   pero 0,15 de macro-F1. Por eso el resultado se da en macro-F1 y no en accuracy.
 - **Afirmaciones del notebook original revisadas:** el notebook 01 empieza con una nota que enumera
@@ -150,6 +163,8 @@ notebooks/01_cicids2017_lambda_nis2.ipynb  notebook original del máster (con no
 notebooks/02_model_audit.ipynb             auditoría: deduplicación, baselines, validación cruzada
 src/model_audit.py                         la misma auditoría como script
 docs/audit_report.md                       por qué el 100 % no es fiable y qué falta comprobar
+scripts/make_figure.py                     dibuja figures/audit_summary.png desde las salidas del notebook 02
+figures/audit_summary.png                  gráfico resumen del README
 requirements.txt                           dependencias de Python
 ```
 
