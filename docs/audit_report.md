@@ -32,10 +32,10 @@ Las distribuciones de `Flow Duration` y `Fwd/Bwd Packet Length Mean` difieren va
 
 ## 3. Protocolo de evaluación correctivo
 
-Protocolo propuesto. Lo implementado en `notebooks/02_model_audit.ipynb` son los puntos 1 (solo deduplicación exacta), 3, 4 y 5; el punto 2 está pendiente:
+Protocolo propuesto. Los puntos 1, 3, 4 y 5 están implementados (`notebooks/02_model_audit.ipynb` y `src/near_duplicates.py`); el punto 2 no se puede hacer con este archivo:
 
-1. **Deduplicación exacta** antes del split (la aproximada está pendiente) (`drop_duplicates` sobre las features seleccionadas).
-2. **Pendiente: split temporal** cuando el `Timestamp` esté disponible, o **GroupKFold** por sesión de captura.
+1. **Deduplicación** antes del split: exacta en las 10 variables del modelo (notebook 02) y aproximada a 3 y 2 cifras significativas (`src/near_duplicates.py`).
+2. **No es posible: split temporal o por sesión.** `Timestamp` solo tiene minutos y segundos y las filas no están en orden; y todo el DDoS y todo el Portscan vienen de un solo par de IPs cada uno, así que un split por sesión deja la clase entera en un lado.
 3. **Validación cruzada estratificada k=5** como métrica principal.
 4. **Baseline de referencia**: `DummyClassifier(strategy="most_frequent")` y `LogisticRegression`.
 5. **Métricas por clase**: precision, recall, F1 y matriz de confusión.
@@ -45,6 +45,8 @@ Protocolo propuesto. Lo implementado en `notebooks/02_model_audit.ipynb` son los
 
 - [x] Ejecutar `02_model_audit.ipynb` con deduplicación exacta, baselines y validación cruzada k=5 (resultados en el README).
 - [x] Comparar con regresión logística y un baseline trivial.
-- [ ] Split temporal o GroupKFold por sesión de captura.
+- [x] Deduplicación aproximada: macro-F1 0,9986 → 0,9973 (3 cifras) → 0,9921 (2 cifras).
+- [x] Origen de cada ataque: DDoS y Portscan vienen de un solo par de IPs cada uno.
+- [ ] ~~Split temporal o GroupKFold por sesión~~: no es posible con este archivo (ver punto 2).
 - [ ] Reportar F1 por clase en el README (no solo el agregado).
 - [ ] Evaluar sobre un dataset distinto (CSE-CIC-IDS2018) para medir transferencia.
