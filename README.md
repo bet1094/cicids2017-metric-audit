@@ -7,14 +7,16 @@
 **Question.** An intrusion-detection model trained on CICIDS2017 network traffic scored
 100 % accuracy. Can that number be trusted?
 
-**Result.** No. 24.9 % of the flows were exact duplicates (547,557 → 411,103), and a random
-train/test split puts copies on both sides. After removing them and adding baselines, macro-F1
-is 0.9986 ± 0.0007 (5-fold CV). That is still an upper bound: near-duplicates remain and the
-split is still random.
+**Result.** Not as a measure of detecting new attacks. 24.9 % of the flows repeat the same model
+features (547,557 → 411,103), but removing them, and even removing near-duplicates, barely moves
+macro-F1 (0.9986 → 0.9921). The real limit is elsewhere: all DDoS and all Portscan flows come
+from a single attacker → victim pair each. The model learns those two machines, and no split
+inside this file can test it on others.
 
 **What is not here.** No OT/SCADA data. The Lambda architecture (Kafka, Spark) is only a proposal.
 
-**How.** Python, scikit-learn. To reproduce: `python src/model_audit.py --data data/friday.csv.zip`.
+**How.** Python, scikit-learn. To reproduce: `python src/model_audit.py --data data/friday.csv.zip`,
+then `python src/near_duplicates.py --data data/friday.csv.zip`.
 
 *Master's course project (VIU, March 2026), audited in December 2026. Full version in Spanish below.*
 
@@ -39,8 +41,11 @@ con tráfico nuevo, o un defecto de la evaluación?
 
 ## Resultado
 
-- **El 100 % no es fiable.** El 24,9 % de los flujos eran duplicados exactos (de 547.557 a 411.103).
-  Con un split aleatorio, copias del mismo flujo caen en entrenamiento y en prueba.
+- **El 100 % no mide si el modelo detectaría ataques nuevos.** Hay dos motivos, y el segundo pesa mucho más:
+  1. El 24,9 % de los flujos repiten exactamente las 10 variables del modelo (de 547.557 a 411.103).
+     Con un split aleatorio, copias caen en entrenamiento y en prueba.
+  2. Todo el DDoS sale de **un solo par atacante → víctima**, y todo el Portscan también.
+     El modelo aprende a reconocer esas dos máquinas.
 - **Tras deduplicar y comparar con baselines** (partición estratificada 80/20 sobre los datos deduplicados):
 
 | Modelo | Accuracy | Macro-F1 |
@@ -52,9 +57,19 @@ con tráfico nuevo, o un defecto de la evaluación?
 
   Random Forest por defecto en validación cruzada estratificada k=5: macro-F1 **0,9986 ± 0,0007**
   (pliegues: 0,9974 · 0,9994 · 0,9987 · 0,9993 · 0,9981).
-- **El 0,9986 sigue siendo una cota superior.** La deduplicación exacta no elimina los flujos
-  *casi* idénticos de una misma sesión de ataque, y la validación sigue siendo aleatoria.
-  La prueba que falta es un split temporal o por sesión.
+- **Quitar también los casi duplicados apenas cambia la cifra** ([`src/near_duplicates.py`](src/near_duplicates.py)):
+
+| Datos | Flujos | Macro-F1 (validación cruzada k=5) |
+|---|---:|---:|
+| Iguales en las 10 variables (notebook 02) | 411.103 | 0,9986 ± 0,0007 |
+| Iguales a 3 cifras significativas | 282.156 | 0,9973 ± 0,0011 |
+| Iguales a 2 cifras significativas | 182.926 | 0,9921 ± 0,0062 |
+
+  Los duplicados no explican la cifra alta. La explica que cada ataque venga de una sola máquina.
+- **No se puede corregir dentro de este archivo.** Un split temporal no es posible: la columna
+  `Timestamp` solo tiene minutos y segundos, y las filas no están en orden. Un split por sesión
+  tampoco: con un solo par de IPs, toda la clase DDoS (o Portscan) caería en un lado. La única
+  prueba real es evaluar el modelo con otro dataset.
 
 ## Cómo lo hice
 
@@ -86,7 +101,10 @@ estratificada 80/20, y validación cruzada estratificada k=5 del Random Forest, 
 
 **Por qué el 100 % engaña.** CICIDS2017 presenta un sesgo documentado (Engelen, Vanhoef & Rimmer, 2021): un único ataque genera miles de flujos casi idénticos en ventanas de milisegundos. Un split aleatorio reparte flujos cuasi-duplicados entre train y test, inflando la métrica artificialmente.
 
-- **Duplicados exactos:** 136.454 flujos (24,9 %), eliminados antes de evaluar. No se reparten por igual:
+- **Duplicados en las variables del modelo:** 136.454 flujos (24,9 %) repiten exactamente las 10 variables
+  y la etiqueta de otro flujo. Se eliminan antes de evaluar. Comparando la fila entera, solo hay 2
+  duplicados: los flujos se distinguen en columnas que el modelo no usa (IPs, puertos de origen, hora).
+  No se reparten por igual:
 
 | Clase | Antes | Después | Duplicados |
 |---|---:|---:|---:|
@@ -97,6 +115,16 @@ estratificada 80/20, y validación cruzada estratificada k=5 del Random Forest, 
 | Botnet | 736 | 736 | 0 % |
 
   Más de la mitad de los escaneos de puertos y 4 de cada 5 intentos de botnet eran copias.
+- **Origen de cada ataque** (pares de IP atacante → víctima):
+
+| Clase | Flujos | Pares de IP |
+|---|---:|---:|
+| BENIGN | 288.544 | 17.725 |
+| Portscan | 159.066 | 1 |
+| DDoS | 95.144 | 1 |
+| Botnet - Attempted | 4.067 | 5 |
+| Botnet | 736 | 5 |
+
 - **Baselines:** un clasificador que siempre predice la clase mayoritaria ya tiene 0,60 de accuracy,
   pero 0,15 de macro-F1. Por eso el resultado se da en macro-F1 y no en accuracy.
 - **Afirmaciones del notebook original revisadas:** el notebook 01 empieza con una nota que enumera
@@ -108,10 +136,10 @@ estratificada 80/20, y validación cruzada estratificada k=5 del Random Forest, 
 | Limitación | Por qué importa | Trabajo futuro |
 |---|---|---|
 | Dataset estático de 2017 | Ataques han evolucionado | Evaluar sobre CSE-CIC-IDS2018 y UNSW-NB15 |
-| 100 % accuracy inflado por duplicados | Métrica no refleja generalización | Dedup + group-based split por `Timestamp` |
+| Cada ataque viene de una sola máquina | La métrica mide reconocer esas máquinas, no detectar ataques nuevos | Evaluar el modelo entrenado aquí con otro dataset |
 | Desbalance Botnet (0,1 %) | Accuracy engaña, F1 por clase es clave | SMOTE, `class_weight="balanced"`, focal loss |
 | Sin medición real de latencia | Los tiempos del notebook 01 son supuestos, no medidos | Medir solo si se implementa el pipeline |
-| Validación aún aleatoria | El 0,9986 puede seguir inflado por cuasi-duplicados | Split temporal o GroupKFold por sesión |
+| Split temporal y por sesión imposibles en este archivo | Sin hora completa ni varias sesiones por ataque | Usar un dataset con marcas de tiempo completas |
 | Sin detección de anomalías | Zero-days no vistos escapan al supervisado | Isolation Forest / Autoencoder |
 
 ## Arquitectura propuesta (no implementada)
@@ -150,7 +178,13 @@ python src/model_audit.py --data data/friday.csv.zip
 
 # 4b) O la misma auditoría como notebook
 jupyter lab notebooks/02_model_audit.ipynb
+
+# 5) Segundo paso: casi duplicados y origen de cada ataque (unos 3 minutos)
+python src/near_duplicates.py --data data/friday.csv.zip
 ```
+
+> **Comprobado (2026-12-22)** con `friday.csv` de Kaggle (versión 2 del dataset): 547.557 flujos;
+> `near_duplicates.py` reproduce el 0,9986 ± 0,0007 del notebook 02.
 
 > Los notebooks funcionan en local y en Google Colab (en Colab, subir el archivo a `/content/`).
 > `notebooks/01_cicids2017_lambda_nis2.ipynb` es el notebook original del máster y solo corre en Colab.
@@ -161,6 +195,7 @@ jupyter lab notebooks/02_model_audit.ipynb
 notebooks/01_cicids2017_lambda_nis2.ipynb  notebook original del máster (con nota de revisión al inicio)
 notebooks/02_model_audit.ipynb             auditoría: deduplicación, baselines, validación cruzada
 src/model_audit.py                         la misma auditoría como script
+src/near_duplicates.py                     segundo paso: casi duplicados y origen de cada ataque
 docs/audit_report.md                       por qué el 100 % no es fiable y qué falta comprobar
 scripts/make_figure.py                     dibuja figures/audit_summary.png desde las salidas del notebook 02
 figures/audit_summary.png                  gráfico resumen del README
