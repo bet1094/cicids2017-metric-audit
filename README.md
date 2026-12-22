@@ -2,7 +2,7 @@
 
 *Where data and metrics mislead: here, a model that scored 100 % accuracy.*
 
-![Flows per class before and after removing duplicates, and accuracy vs macro-F1 per model](figures/audit_summary.png)
+![Flows per class before and after removing repeated flows, and accuracy vs macro-F1 per model](figures/audit_summary.png)
 
 **Question.** An intrusion-detection model trained on CICIDS2017 network traffic scored
 100 % accuracy. Can that number be trusted?

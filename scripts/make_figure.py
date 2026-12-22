@@ -51,11 +51,11 @@ fig.patch.set_facecolor("white")
 classes = sorted(before, key=before.get)
 y = range(len(classes))
 a1.barh([i + 0.2 for i in y], [before[c] for c in classes], height=0.38, color=MUTED, label="Before")
-a1.barh([i - 0.2 for i in y], [after[c] for c in classes], height=0.38, color=INK, label="After removing duplicates")
+a1.barh([i - 0.2 for i in y], [after[c] for c in classes], height=0.38, color=INK, label="After removing repeats")
 for i, c in enumerate(classes):
     dup = 100 * (before[c] - after[c]) / before[c]
     if dup >= 1:
-        a1.text(before[c] + 4000, i + 0.2, f"{dup:.0f} % duplicates", va="center", fontsize=10,
+        a1.text(before[c] + 4000, i + 0.2, f"{dup:.0f} % repeated", va="center", fontsize=10,
                 color=ACCENT if dup > 50 else INK, fontweight="bold" if dup > 50 else "normal")
 a1.set_yticks(list(y), classes)
 a1.set_xlim(0, max(before.values()) * 1.32)
@@ -85,9 +85,9 @@ for ax in (a1, a2):
     ax.grid(axis="x" if ax is a1 else "y", color=GRID)
     ax.set_axisbelow(True)
 
-fig.suptitle("CICIDS2017: the 100 % accuracy came from duplicated flows and a random split",
+fig.suptitle("CICIDS2017: a quarter of the flows repeat the model's features; accuracy still hides the baseline",
              x=0.01, ha="left", fontsize=14, fontweight="bold")
-fig.text(0.01, 0.005, "Source: saved outputs of notebooks/02_model_audit.ipynb. Results on a stratified 80/20 split of the deduplicated data.",
+fig.text(0.01, 0.005, "Source: saved outputs of notebooks/02_model_audit.ipynb. Repeated = identical in the 10 model features and the label. Right: stratified 80/20 split of the deduplicated data.",
          fontsize=8.5, color="#666666")
 fig.tight_layout(rect=(0, 0.03, 1, 0.95))
 OUT.parent.mkdir(exist_ok=True)
